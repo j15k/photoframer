@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>PhotoFramer</title>
+<defs><linearGradient id="skyi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9dbbe6"/><stop offset="1" stop-color="#dbe7f6"/></linearGradient><linearGradient id="lefti" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e4e9ef"/><stop offset="1" stop-color="#b9c5d3"/></linearGradient><linearGradient id="righti" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f5d9c"/><stop offset="1" stop-color="#4f80c2"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="#16181d"/>
+<rect x="64.0" y="86.0" width="384" height="340" rx="6" fill="#fff"/>
+<clipPath id="clipi"><rect x="80.0" y="102.0" width="352" height="264"/></clipPath>
+<g clip-path="url(#clipi)">
+<rect x="80.0" y="102.0" width="352" height="264" fill="url(#skyi)"/>
+<rect x="150.4" y="138.96" width="105.6" height="228.04" fill="url(#lefti)"/>
+<rect x="256.0" y="138.96" width="119.68" height="228.04" fill="url(#righti)"/>
+<path d="M168.00 148.20V367.00 M185.60 148.20V367.00 M203.20 148.20V367.00 M220.80 148.20V367.00 M238.40 148.20V367.00 M273.10 148.20V367.00 M290.19 148.20V367.00 M307.29 148.20V367.00 M324.39 148.20V367.00 M341.49 148.20V367.00 M358.58 148.20V367.00 M150.40 163.83H375.68 M150.40 179.46H375.68 M150.40 195.09H375.68 M150.40 210.71H375.68 M150.40 226.34H375.68 M150.40 241.97H375.68 M150.40 257.60H375.68 M150.40 273.23H375.68 M150.40 288.86H375.68 M150.40 304.49H375.68 M150.40 320.11H375.68 M150.40 335.74H375.68 M150.40 351.37H375.68" stroke="#1d2b3f" stroke-opacity=".35" stroke-width="0.84" fill="none"/>
+<rect x="255.16190476190476" y="138.96" width="1.68" height="228.04" fill="#1d2b3f" fill-opacity=".55"/>
+<rect x="150.4" y="138.96" width="105.6" height="9.24" fill="#8d99aa"/>
+<rect x="256.0" y="138.96" width="119.68" height="9.24" fill="#22457a"/>
+</g>
+<circle cx="95.0" cy="396.0" r="15" fill="#16181d"/>
+<rect x="124.0" y="391.0" width="112" height="10" rx="5" fill="#16181d"/>
+<rect x="336.0" y="391.0" width="96" height="10" rx="5" fill="#9aa1ab"/>
+</svg>

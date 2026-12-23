@@ -1,4 +1,4 @@
-![Header image including the name PhotoFramer and an examples of a framed photograph](assets/images/photoframer.png)
+![PhotoFramer: an example of a framed photo of a glass tower, with location, date and camera settings in the white bottom border](assets/images/github-social-preview.svg)
 
 
 # PhotoFramer

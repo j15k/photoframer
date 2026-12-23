@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+VERSION="2.0.0"
+
 # PhotoFramer: adds a white frame to photos, showing location, date, camera
 # settings and an optional avatar
 
@@ -10,6 +12,7 @@ set -euo pipefail
 # Keep PHOTO_DIR outside of this repository so photos are never published.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ $# -gt 1 ] || [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    echo "PhotoFramer $VERSION"
     echo "Usage: $(basename "$0") [PHOTO_DIR]"
     echo "Frames the photos in PHOTO_DIR/edit (default: current directory)."
     exit 0
@@ -35,7 +38,7 @@ REFERENCE_WIDTH=4096
 
 # Nominatim API configuration
 NOMINATIM_EMAIL="your-email@example.com"  # Replace with your email
-NOMINATIM_USER_AGENT="PhotoFramer/1.0"
+NOMINATIM_USER_AGENT="PhotoFramer/$VERSION"
 SHOW_COORDINATES_AS_FALLBACK="false"
 NOMINATIM_ACCEPT_LANGUAGE="en"  # Request English results from Nominatim
 
@@ -341,7 +344,7 @@ for img in "$INPUT_DIR"/*; do
     fi
 done
 
-log "=== PhotoFramer Script Started ==="
+log "=== PhotoFramer $VERSION Started ==="
 log "Input directory: $INPUT_DIR"
 log "Output directory: $OUTPUT_DIR"
 log "Unframed directory: $UNFRAMED_DIR"
