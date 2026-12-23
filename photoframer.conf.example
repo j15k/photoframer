@@ -1,0 +1,17 @@
+# PhotoFramer settings
+#
+# Copy this file to photoframer.conf in your photo folder (next to edit/)
+# and adjust the values. Any setting from the top of photoframer.sh can be
+# overridden here. Keep this file out of the PhotoFramer repository.
+
+# Your logo or avatar, shown in the bottom left corner (optional)
+AVATAR="/path/to/your/logo.png"
+
+# Font for the text in the frame
+FONT="/path/to/Inter[wght].ttf"
+
+# Contact for the Nominatim reverse-geocoding service
+# NOMINATIM_EMAIL="your-email@example.com"
+
+# Show coordinates if no location name is found
+# SHOW_COORDINATES_AS_FALLBACK="false"

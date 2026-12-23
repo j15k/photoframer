@@ -2,45 +2,69 @@
 
 set -euo pipefail
 
-# Use 3:4 aspect ratio for print
+# PhotoFramer: adds a white frame to photos, showing location, date, camera
+# settings and an optional avatar
 
-INPUT_DIR="/home/user/Pictures/"
-OUTPUT_DIR="/home/user/Pictures/framed"
+# Usage: photoframer.sh [PHOTO_DIR]
+# PHOTO_DIR defaults to the current directory and must contain an edit/ folder.
+# Keep PHOTO_DIR outside of this repository so photos are never published.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ $# -gt 1 ] || [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    echo "Usage: $(basename "$0") [PHOTO_DIR]"
+    echo "Frames the photos in PHOTO_DIR/edit (default: current directory)."
+    exit 0
+fi
+PHOTO_DIR="$(realpath "${1:-$PWD}")"
+INPUT_DIR="$PHOTO_DIR/edit"          # Photos waiting to be framed
+OUTPUT_DIR="$PHOTO_DIR/framed"       # Framed photos are saved here
+UNFRAMED_DIR="$PHOTO_DIR/unframed"   # Originals are moved here after framing
 SUPPORTED_EXTENSIONS=("jpg" "jpeg" "JPG" "JPEG" "png" "PNG")
-AVATAR="/home/user/Pictures/avatars/avatar.png"
-FONT="/home/user/.local/share/fonts/font.ttf"
-FONT_SIZE=26
+AVATAR="$HOME/Pictures/avatars/avatar.png"  # Optional, skipped if missing
+FONT="$HOME/.local/share/fonts/font.ttf"
+FONT_SIZE=42.6  # Text height in pixels (independent of avatar DPI)
 TEXT_COLOR="#000000"
 FRAME_COLOR="white"
 FRAME_PADDING=50
 BOTTOM_FRAME_HEIGHT=200
 TOP_FRAME_HEIGHT=50
 AVATAR_SIZE=100
-LOG_FILE="$OUTPUT_DIR/log.txt"
+# Frame, avatar and text sizes above are for photos about REFERENCE_WIDTH wide.
+# Wider photos get them multiplied by a whole number (8192 px -> x2), so all
+# framed photos have the same proportions.
+REFERENCE_WIDTH=4096
 
 # Nominatim API configuration
 NOMINATIM_EMAIL="your-email@example.com"  # Replace with your email
 NOMINATIM_USER_AGENT="PhotoFramer/1.0"
-CACHE_FILE="$OUTPUT_DIR/geocode_cache.txt"
 SHOW_COORDINATES_AS_FALLBACK="false"
 NOMINATIM_ACCEPT_LANGUAGE="en"  # Request English results from Nominatim
 
 # Progress bar configuration
 SHOW_PROGRESS_BAR="true"  # Set to "false" to disable progress bar
 
-# Calculate vertical center position for bottom frame elements
-# Avatar height: 80px, vertically centered in the 140px bottom frame
-# So offset from bottom: (140 - 80) / 2 = 30px from bottom
+# Personal settings: put overrides such as AVATAR="/path/to/logo.png" into
+# PHOTO_DIR/photoframer.conf (see photoframer.conf.example)
+LOCAL_CONFIG="$PHOTO_DIR/photoframer.conf"
+if [ -f "$LOCAL_CONFIG" ]; then
+    # shellcheck source=/dev/null
+    source "$LOCAL_CONFIG"
+fi
+
+LOG_FILE="$INPUT_DIR/log.txt"
+CACHE_FILE="$INPUT_DIR/geocode_cache.txt"
+
+# Bottom frame layout (sizes at REFERENCE_WIDTH, scaled for wider photos):
+# the 100 px avatar sits 50 px above the bottom edge, so its center is
+# 100 px from the bottom, the middle of the 200 px bottom frame
 AVATAR_OFFSET_FROM_BOTTOM=50
 
-# Text baseline: text aligned with middle of avatar
-# Font size 24, so text baseline offset from bottom: AVATAR_OFFSET_FROM_BOTTOM + (AVATAR_SIZE/2) - (FONT_SIZE/2)
+# Text baseline: tuned so text at FONT_SIZE 42.6 is vertically centered on the avatar
 TEXT_BASELINE_FROM_BOTTOM=$((AVATAR_OFFSET_FROM_BOTTOM + 20))
 
-# Right side text - single row, vertically centered
+# Right side text: ISO, exposure, aperture and focal length
 RIGHT_TEXT_FROM_BOTTOM=$TEXT_BASELINE_FROM_BOTTOM
 
-# Left side text - now single line with location, date, time
+# Left side text: location, date and time
 LEFT_TEXT_FROM_BOTTOM=$TEXT_BASELINE_FROM_BOTTOM
 
 # VALIDATE DEPENDENCIES
@@ -91,7 +115,7 @@ fi
 
 # Check if font exists
 if [ ! -f "$FONT" ]; then
-    echo "WARNING: Inter font not found at: $FONT"
+    echo "WARNING: Font not found at: $FONT"
     echo "Falling back to system sans font"
     FONT="Sans"
 fi
@@ -99,6 +123,8 @@ fi
 # Check if avatar exists
 if [ ! -f "$AVATAR" ]; then
     echo "WARNING: Avatar file not found at: $AVATAR"
+    echo "Framing photos without avatar"
+    AVATAR=""
 fi
 
 echo "All dependencies satisfied."
@@ -108,9 +134,28 @@ echo ""
 # DIRECTORY SAFETY CHECK
 # ============================================================================
 
-# Check if INPUT_DIR equals OUTPUT_DIR
-if [ "$(realpath "$INPUT_DIR")" = "$(realpath "$OUTPUT_DIR")" ]; then
-    echo "ERROR: Input and output directories are the same!" >&2
+# Never write photos into this repository
+case "$(realpath -m "$INPUT_DIR")/" in
+    "$SCRIPT_DIR"/*)
+        echo "ERROR: Photo folder is inside the PhotoFramer repository: $PHOTO_DIR" >&2
+        echo "Keep your photos in a separate folder and run: $(basename "$0") /path/to/photos" >&2
+        exit 1
+        ;;
+esac
+
+if [ ! -d "$INPUT_DIR" ]; then
+    echo "ERROR: No edit/ folder found in: $PHOTO_DIR" >&2
+    echo "Run the script from your photo folder or pass it as argument: $(basename "$0") /path/to/photos" >&2
+    exit 1
+fi
+
+mkdir -p "$OUTPUT_DIR" "$UNFRAMED_DIR"
+
+# Input, output and unframed directories must all be different
+if [ "$(realpath "$INPUT_DIR")" = "$(realpath "$OUTPUT_DIR")" ] ||
+   [ "$(realpath "$INPUT_DIR")" = "$(realpath "$UNFRAMED_DIR")" ] ||
+   [ "$(realpath "$OUTPUT_DIR")" = "$(realpath "$UNFRAMED_DIR")" ]; then
+    echo "ERROR: Input, output and unframed directories must be different!" >&2
     echo "This would overwrite your original images. Please use different directories." >&2
     exit 1
 fi
@@ -261,17 +306,19 @@ get_location() {
 }
 
 # ============================================================================
-# PHOTFRAMER MAIN SCRIPT
+# PHOTOFRAMER MAIN SCRIPT
 # ============================================================================
 
-mkdir -p "$OUTPUT_DIR"
 # Create empty log and cache files
 : > "$LOG_FILE"
 : > "$CACHE_FILE"
 
 # Get avatar DPI for print quality preservation
 log "Checking avatar DPI..."
-AVATAR_DPI=$(identify -format "%x" "$AVATAR" 2>/dev/null | head -1 | cut -d' ' -f1 | sed 's/[^0-9.]//g')
+AVATAR_DPI=""
+if [ -n "$AVATAR" ]; then
+    AVATAR_DPI=$(identify -format "%x" "$AVATAR" 2>/dev/null | head -1 | cut -d' ' -f1 | sed 's/[^0-9.]//g' || true)
+fi
 if [ -z "$AVATAR_DPI" ] || [ "$AVATAR_DPI" = "0" ] || [ "$AVATAR_DPI" = "." ]; then
     AVATAR_DPI=300  # Default to 300 if not detected
     log "  Avatar DPI not detected, using default: ${AVATAR_DPI} DPI"
@@ -297,6 +344,7 @@ done
 log "=== PhotoFramer Script Started ==="
 log "Input directory: $INPUT_DIR"
 log "Output directory: $OUTPUT_DIR"
+log "Unframed directory: $UNFRAMED_DIR"
 log "Supported extensions: ${SUPPORTED_EXTENSIONS[*]}"
 log "Total files to process: $total_files"
 log "Log file: $LOG_FILE"
@@ -316,6 +364,7 @@ extensions_lower="${extensions_lower%|}"  # Remove trailing pipe
 # Initialize progress tracking
 current_file=0
 start_time=$(date +%s)
+processed_files=()  # Originals that were framed successfully
 
 for img in "$INPUT_DIR"/*; do
     if [ -f "$img" ]; then
@@ -340,10 +389,23 @@ for img in "$INPUT_DIR"/*; do
             width=$(echo "$dimensions" | cut -d' ' -f1)
             height=$(echo "$dimensions" | cut -d' ' -f2)
             
+            # Scale frame, avatar and text by a whole number relative to REFERENCE_WIDTH
+            scale=$(( (width + REFERENCE_WIDTH / 2) / REFERENCE_WIDTH ))
+            [ "$scale" -lt 1 ] && scale=1
+            pad=$((FRAME_PADDING * scale))
+            top_frame=$((TOP_FRAME_HEIGHT * scale))
+            bottom_frame=$((BOTTOM_FRAME_HEIGHT * scale))
+            avatar_size=$((AVATAR_SIZE * scale))
+            avatar_offset=$((AVATAR_OFFSET_FROM_BOTTOM * scale))
+            left_text_offset=$((LEFT_TEXT_FROM_BOTTOM * scale))
+            right_text_offset=$((RIGHT_TEXT_FROM_BOTTOM * scale))
+            font_size=$(echo "$FONT_SIZE * $scale" | bc)
+            [ "$scale" -gt 1 ] && log "  Scaling frame x${scale} for ${width}px wide photo"
+
             # Calculate new dimensions for framed image
             # Add frame on all sides: top, bottom, left, right
-            new_width=$((width + 2 * FRAME_PADDING))
-            new_height=$((height + TOP_FRAME_HEIGHT + BOTTOM_FRAME_HEIGHT))
+            new_width=$((width + 2 * pad))
+            new_height=$((height + top_frame + bottom_frame))
             
             # Get metadata
             datetime=$(identify -format "%[EXIF:DateTimeOriginal]" "$img" 2>/dev/null)
@@ -356,7 +418,7 @@ for img in "$INPUT_DIR"/*; do
             time_part=$(echo "$datetime" | cut -d' ' -f2)
 
             # ================================================================
-            # FIXED TIME FORMATTING - Handles leading zeros safely
+            # TIME FORMATTING - 12-hour clock, handles leading zeros safely
             # ================================================================
             # Parse time components safely by stripping leading zeros
             hour=$(echo "$time_part" | cut -d':' -f1 | sed 's/^0*//')
@@ -531,7 +593,7 @@ for img in "$INPUT_DIR"/*; do
                 done
             fi
             
-            # Method 4: Try exiftool with verbose output as last resort
+            # Method 4: Try exiftool's EXIF:ISO tag as last resort
             if [ "$iso" = "--" ]; then
                 iso_raw=$(exiftool -EXIF:ISO -s3 "$img" 2>/dev/null | head -1 | xargs)
                 if [ -n "$iso_raw" ] && [ "$iso_raw" != "null" ] && [ "$iso_raw" != "-" ]; then
@@ -559,25 +621,37 @@ for img in "$INPUT_DIR"/*; do
             
             # Create framed image with metadata
             # First, create canvas, then composite the image on top
-            # Avatar is resized to exact dimensions while preserving original DPI for print quality
+            # Avatar is resized to fit avatar_size x avatar_size (keeping its aspect
+            # ratio) and keeps its DPI. Text is drawn at 72 DPI so that font_size is
+            # in pixels, independent of the avatar's DPI.
+            avatar_args=()
+            left_text_x=$pad
+            if [ -n "$AVATAR" ]; then
+                avatar_args=(
+                    \( "$AVATAR" -resize ${avatar_size}x${avatar_size} -density "${AVATAR_DPI}" -units PixelsPerInch -background none \)
+                    -gravity southwest
+                    -geometry +${pad}+${avatar_offset}
+                    -composite
+                )
+                left_text_x=$(( (FRAME_PADDING + AVATAR_SIZE + FRAME_PADDING - 4) * scale ))
+            fi
             convert -size "${new_width}x${new_height}" xc:"$FRAME_COLOR" \
-                "$img" -geometry +${FRAME_PADDING}+${TOP_FRAME_HEIGHT} -composite \
+                "$img" -geometry +${pad}+${top_frame} -composite \
                 -font "$FONT" \
-                -pointsize $FONT_SIZE \
-                \( "$AVATAR" -resize ${AVATAR_SIZE}x${AVATAR_SIZE} -density "${AVATAR_DPI}" -units PixelsPerInch -background none \) \
-                -gravity southwest \
-                -geometry +${FRAME_PADDING}+${AVATAR_OFFSET_FROM_BOTTOM} \
-                -composite \
+                -pointsize "$font_size" \
+                "${avatar_args[@]}" \
+                -density 72 -units PixelsPerInch \
                 -gravity southwest \
                 -fill "$TEXT_COLOR" \
-                -annotate +$((FRAME_PADDING + AVATAR_SIZE + FRAME_PADDING - 4))+${LEFT_TEXT_FROM_BOTTOM} "$left_text" \
+                -annotate +${left_text_x}+${left_text_offset} "$left_text" \
                 -gravity southeast \
                 -fill "$TEXT_COLOR" \
-                -annotate +${FRAME_PADDING}+${RIGHT_TEXT_FROM_BOTTOM} "$right_text" \
+                -annotate +${pad}+${right_text_offset} "$right_text" \
                 "$OUTPUT_DIR/$filename" >> "$LOG_FILE" 2>&1
             
             log "  Saved to: $OUTPUT_DIR/$filename"
             log ""
+            processed_files+=("$img")
         fi
     fi
 done
@@ -586,6 +660,21 @@ done
 if [ "$SHOW_PROGRESS_BAR" = "true" ]; then
     echo ""  # Final newline after progress bar
 fi
+
+# Move originals of framed photos from INPUT_DIR to UNFRAMED_DIR
+log "Moving originals to: $UNFRAMED_DIR"
+moved_files=0
+for img in "${processed_files[@]}"; do
+    filename=$(basename "$img")
+    if [ -e "$UNFRAMED_DIR/$filename" ]; then
+        log "  WARNING: $filename already exists in $UNFRAMED_DIR, original left in $INPUT_DIR"
+        continue
+    fi
+    mv -n "$img" "$UNFRAMED_DIR/"
+    moved_files=$((moved_files + 1))
+done
+log "Moved $moved_files of ${#processed_files[@]} originals"
+log ""
 
 # Calculate total time
 end_time=$(date +%s)

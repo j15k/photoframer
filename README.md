@@ -121,39 +121,49 @@ sudo apt install imagemagick exiftool bc curl jq coreutils
    chmod +x photoframer.sh
    ```
 
-3. **Edit configuration** in the script:
+3. **Create a photo folder** outside of this repository, with an `edit/` folder in it:
    ```bash
-   # Required changes
-   INPUT_DIR="/your/photo/directory"
-   OUTPUT_DIR="/your/output/directory"
-   AVATAR="/path/to/your/logo.png"
-   
-   # Required for geocoding (replace with your email)
-   NOMINATIM_EMAIL="your-email@example.com"
-   
-   # Optional: adjust font path
-   FONT="/path/to/Inter[wght].ttf"
+   mkdir -p ~/Pictures/my-photos/edit
    ```
+
+   | Folder      | Purpose                                                  |
+   |-------------|----------------------------------------------------------|
+   | `edit/`     | Put the photos you want to frame here                    |
+   | `framed/`   | Framed photos are saved here (created automatically)     |
+   | `unframed/` | Originals are moved here after a run (created automatically) |
+
+   Keeping photos outside the repository means they can never be committed
+   by accident, and `git clean` can't delete them.
+
+4. **Add your settings** (optional): copy `photoframer.conf.example` to
+   `photoframer.conf` in your photo folder and adjust it:
+   ```bash
+   cp photoframer.conf.example ~/Pictures/my-photos/photoframer.conf
+   ```
+   ```bash
+   AVATAR="/path/to/your/logo.png"
+   FONT="/path/to/Inter[wght].ttf"
+   NOMINATIM_EMAIL="your-email@example.com"
+   ```
+   Any setting from the top of `photoframer.sh` can be overridden there, so
+   the script itself never contains personal data. The avatar is optional:
+   if `AVATAR` doesn't exist, photos are framed without it.
 
 
 ## Usage
 
-Make the script executable first:
+Run the script from your photo folder, or pass the folder as argument:
 
 ```bash
-chmod +x photoframer.sh
-```
-
-Then run it from your Terminal:
-
-```bash
-./photoframer.sh
+cd ~/Pictures/my-photos && /path/to/photoframer/photoframer.sh
+# or
+/path/to/photoframer/photoframer.sh ~/Pictures/my-photos
 ```
 
 
 ### Basic Usage
 
-Simply execute the script in your Terminal. It will process all supported images in the configured input directory and save the framed versions to the output directory.
+Put the photos you want to frame into `edit/` and run the script. It frames them into `framed/` and moves the originals to `unframed/`.
 
 
 ### What it does
@@ -162,7 +172,8 @@ Simply execute the script in your Terminal. It will process all supported images
 1. Extracts EXIF metadata and GPS coordinates
 1. Reverse-geocodes coordinates to location names
 1. Creates framed photo in `OUTPUT_DIR`
-1. Preserves original files (input/output must differ)
+1. Moves the originals from `INPUT_DIR` to `UNFRAMED_DIR` at the end
+   (a file that already exists in `UNFRAMED_DIR` is left in place with a warning)
 
 
 ### Output Format
@@ -210,8 +221,6 @@ You can find many examples of images framed with PhotoFramer here:
 - [Pixelfed: @j15k](https://pixelfed.social/j15k)
 - [Mastodon: @j15k](https://mastodon.social/@j15k)
 - [Bluesky: @j15k.com](https://bsky.app/profile/j15k.com)
-- [Instagram: @j15k_com](https://www.instagram.com/j15k_com)
-- [Tumblr: @j15k](https://j15k.tumblr.com/)
 
 
 ### Before framing
@@ -256,13 +265,22 @@ photo.jpg (4096 × 3072 pixels)
 
 ## Troubleshooting
 
-### "Input and output directories are the same"
+### "No edit/ folder found"
 
-```bash
-# Use different directories:
-INPUT_DIR="/path/to/originals"
-OUTPUT_DIR="/path/to/framed"
-```
+Run the script from your photo folder, or pass the folder as argument:
+`photoframer.sh /path/to/photos`. The folder must contain `edit/`.
+
+
+### "Photo folder is inside the PhotoFramer repository"
+
+The script refuses to work on photos inside its own repository, so they
+can't be published by accident. Move them to a separate folder.
+
+
+### "Input, output and unframed directories must be different"
+
+If you override `INPUT_DIR`, `OUTPUT_DIR` or `UNFRAMED_DIR` in
+`photoframer.conf`, use three different directories.
 
 
 ### No location found
@@ -289,8 +307,8 @@ Script handles missing values gracefully:
 ## Logging
 
 - Console output shows progress and current file
-- Full log saved to `$OUTPUT_DIR/log.txt`
-- Geocoding cache saved to `$OUTPUT_DIR/geocode_cache.txt`
+- Full log saved to `$INPUT_DIR/log.txt`
+- Geocoding cache saved to `$INPUT_DIR/geocode_cache.txt`
 
 
 ## Contributing
